@@ -2,7 +2,7 @@
 (() => {
   // Same files run on the dashboard at home and on the website under /network; window.TM
   // (set by the website's page) supplies the paths, live transport and antiforgery token.
-  const CFG = Object.assign({ base: "", static: "/static", sse: false, csrf: null }, window.TM || {});
+  const CFG = Object.assign({ base: "", static: "/static", sse: false, csrf: null, csrfHeader: "X-CSRF-TOKEN" }, window.TM || {});
   const $ = (s, r = document) => r.querySelector(s);
   const fmt = d3.format(",");
   const store = {
@@ -17,7 +17,13 @@
 
   const WIN_LABEL = { "15m": "last 15 minutes", "1h": "last hour", "24h": "last 24 hours", "7d": "last 7 days" };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const flag = cc => cc ? `<img class="flag" src="${CFG.static}/flags/${esc(cc.toLowerCase())}.svg" alt="${esc(cc)}" width="18" height="13" onerror="this.replaceWith(document.createTextNode('${esc(cc)} '))">` : `<span class="flag">·</span>`;
+  const flag = cc => cc ? `<img class="flag" src="${CFG.static}/flags/${esc(cc.toLowerCase())}.svg" alt="${esc(cc)}" width="18" height="13">` : `<span class="flag">·</span>`;
+  // A missing flag falls back to its country code. One listener instead of inline onerror
+  // handlers, so the page works under a strict Content-Security-Policy.
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.classList.contains("flag")) img.replaceWith(document.createTextNode(img.alt + " "));
+  }, true);
   const hhmmss = ts => new Date(ts * 1000).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const ago = ts => { const s = Date.now() / 1000 - ts; if (s < 60) return `${Math.max(0, s | 0)}s ago`; if (s < 3600) return `${(s / 60) | 0}m ago`; if (s < 86400) return `${(s / 3600) | 0}h ago`; return `${(s / 86400) | 0}d ago`; };
   const place = e => [e.city, e.country].filter(Boolean).join(", ") || "Unknown";
@@ -280,7 +286,7 @@
       if (inp.dataset.done) return; inp.dataset.done = 1;
       if (inp.value.trim() === original.trim()) { loadAll(); return; }  // unchanged: don't pin a derived name
       const headers = { "Content-Type": "application/json" };
-      if (CFG.csrf) headers["X-CSRF-TOKEN"] = CFG.csrf;
+      if (CFG.csrf) headers[CFG.csrfHeader || "X-CSRF-TOKEN"] = CFG.csrf;
       const r = await fetch(`${CFG.base}/api/name`, { method: "POST", headers, body: JSON.stringify({ ip: d.lan, name: inp.value }) });
       if (!r.ok) setOffline(r.status === 503 ? "Home is offline, so the name could not be saved. Try again when it reconnects." : `Saving the name failed (${r.status}).`);
       loadAll();

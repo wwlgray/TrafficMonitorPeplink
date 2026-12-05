@@ -126,12 +126,25 @@ Devices show up by IP until they have a name. Names come from, in order: what yo
   name that's shared by several IPs; name those devices with ✎ instead. The real fix is to run the
   repeater as an access point on a cable, or to use a wireless bridge that keeps client MACs.
 
-## 7. (Optional) Website relay
+## 7. (Optional) See it from anywhere, without opening ports
 
-If you want to see the dashboard from outside your home without opening any ports (useful behind
-CGNAT), the collector can connect **out** to a website you run. Set `SITE_URL` to the base URL of
-that site's relay endpoints and `SITE_AGENT_KEY` to a long random secret. It's off while `SITE_URL`
-is blank. The collector sends the key in an `X-Threatmap-Key` header and:
+The collector can connect **out** to a website you run and show the dashboard there, behind a
+login. Nothing on your home network is exposed, and it works behind CGNAT (Starlink and others).
+The website side is in [`server-dotnet/`](server-dotnet/README.md): a ready-made ASP.NET Core site
+(Docker or Windows/IIS hosting), or a library to add the dashboard to a site you already run.
+
+On the collector it's two settings in `.env`, off while `SITE_URL` is blank:
+
+```
+SITE_URL=https://dashboard.example.com
+SITE_AGENT_KEY=<key from: dotnet run -- new-agent-key>
+```
+
+`GET /api/health` shows the connection under `site`.
+
+<details><summary>Protocol, if you'd rather write your own site</summary>
+
+The collector sends the key in an `X-Threatmap-Key` header and:
 
 - long-polls `GET {SITE_URL}/agent/next` (the site answers `204` when there's nothing to do, or
   `{"id", "method", "path", "body"}` for a viewer's request), answers it from the local API, and
@@ -141,9 +154,9 @@ is blank. The collector sends the key in an `X-Threatmap-Key` header and:
   show the last data while home is offline
 
 Only `/api/stats`, `/api/traffic`, `/api/health`, `/api/ip/<ip>` and `POST /api/name` are ever
-answered. The site should store only a hash of the key, put its viewer pages behind a login, and
-serve the files in `app/static` with `window.TM = { base, static, sse: true, csrf }` set to its own
-paths (see the top of `app/static/app.js`). `GET /api/health` shows the relay's status under `site`.
+answered. The page reads its paths from `window.TM = { base, static, sse: true, csrf, csrfHeader }`
+(see the top of `app/static/app.js`).
+</details>
 
 ## Test without the router
 

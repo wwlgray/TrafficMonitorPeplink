@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>TrafficMonitor.Relay</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+    <PackageId>TrafficMonitor.Relay</PackageId>
+    <Description>Shows the TrafficMonitorPeplink home dashboard on an ASP.NET Core site. The collector at home connects out to the site, so nothing on the home network is opened up.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="8.0.11" />
+    <InternalsVisibleTo Include="TrafficMonitor.Relay.Tests" />
+  </ItemGroup>
+
+  <!-- The dashboard's web files are shared with the Python collector: one copy, in app/static. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\app\static\**\*" LinkBase="dashboard" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

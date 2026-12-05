@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrafficMonitor.Relay/TrafficMonitor.Relay.csproj" />
+    <Project Path="src/TrafficMonitor.Web/TrafficMonitor.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrafficMonitor.Relay.Tests/TrafficMonitor.Relay.Tests.csproj" />
+  </Folder>
+</Solution>

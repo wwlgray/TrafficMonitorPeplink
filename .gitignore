@@ -3,3 +3,8 @@ data/
 *.zip
 *.png
 __pycache__/
+bin/
+obj/
+*.user
+.vs/
+TestResults/
