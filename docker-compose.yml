@@ -1,0 +1,18 @@
+services:
+  threatmap:
+    build: .
+    image: threatmap:local
+    container_name: threatmap
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${DASHBOARD_PORT:-8088}:8088/tcp"     # dashboard  -> http://<host>:8088
+      - "${SYSLOG_HOST_PORT:-5514}:5514/udp"   # point the Peplink's Remote Syslog here
+    volumes:
+      - threatmap-data:/data                   # SQLite history + GeoIP databases
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  threatmap-data:

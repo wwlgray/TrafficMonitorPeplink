@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ThreatMap · Home Network</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%2322e3ff' stroke-width='3'/><circle cx='16' cy='16' r='4' fill='%23ff2d55'/></svg>">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark"><span></span></div>
+    <div><div class="brand-name">THREATMAP</div><div class="brand-sub">home network</div></div>
+  </div>
+  <nav>
+    <div class="nav-label">Navigation</div>
+    <a href="#map" class="active" data-nav>◉ Live map</a>
+    <a href="#traffic" data-nav>⇅ Traffic</a>
+    <a href="#hosts" data-nav>⌘ Remote hosts</a>
+    <a href="#attacks" data-nav>⊘ Attacks</a>
+    <a href="#network" data-nav>▦ Router &amp; devices</a>
+    <a href="#routerlog" data-nav>☰ Router log</a>
+  </nav>
+  <div class="clock-card">
+    <div id="clock" class="clock">--:--:--</div>
+    <div id="date" class="clock-date"></div>
+  </div>
+  <div class="status-list">
+    <div class="status-row"><span id="st-flow" class="dot"></span><span>Flow export</span><em id="st-flow-t">waiting</em></div>
+    <div class="status-row"><span id="st-syslog" class="dot"></span><span>Syslog feed</span><em id="st-syslog-t">waiting</em></div>
+    <div class="status-row"><span id="st-ws" class="dot"></span><span>Live stream</span><em id="st-ws-t">connecting</em></div>
+    <div class="status-row"><span id="st-api" class="dot"></span><span>Peplink API</span><em id="st-api-t">off</em></div>
+  </div>
+  <div id="demo-badge" class="demo-badge" hidden>DEMO DATA</div>
+</aside>
+
+<main>
+  <!-- MAP -->
+  <section id="map" class="card map-card">
+    <header class="card-head">
+      <h2><span class="ico">◉</span> <span id="map-title">Network traffic</span></h2>
+      <span id="filter-chip" class="chip" hidden></span>
+      <div class="seg" id="mode-seg">
+        <button data-m="traffic" class="on">⇅ Traffic</button>
+        <button data-m="attacks">⊘ Attacks</button>
+      </div>
+      <div class="seg" id="view-seg">
+        <button data-v="flat">▭ Flat</button>
+        <button data-v="globe">◍ Globe</button>
+      </div>
+      <div class="seg" id="window-seg">
+        <button data-w="15m">15 min</button>
+        <button data-w="1h" class="on">1 hour</button>
+        <button data-w="24h">24 hours</button>
+        <button data-w="7d">7 days</button>
+      </div>
+      <button class="ghost" id="btn-fs" title="Full screen">⛶</button>
+    </header>
+    <div class="ticker"><span class="ticker-lab"><i></i>LIVE</span><div class="ticker-win"><div class="ticker-track" id="ticker"></div></div></div>
+    <div class="map-wrap" id="map-wrap">
+      <svg id="worldmap"></svg>
+      <div class="zoom-ctl">
+        <button id="z-in" title="Zoom in">+</button>
+        <button id="z-out" title="Zoom out">−</button>
+        <button id="z-reset" title="Reset view">⟲</button>
+        <span id="zoom-k"></span>
+      </div>
+      <div class="map-hint" id="map-hint">scroll to zoom · drag to pan</div>
+      <div class="map-overlay tl" id="ov"></div>
+      <div class="map-overlay tr threat" id="threat">
+        <div class="threat-label" id="threat-label">THREAT LEVEL</div>
+        <div class="threat-val" id="threat-val">—</div>
+        <div class="threat-sub" id="threat-sub"></div>
+      </div>
+      <div class="map-overlay bl legend" id="legend"></div>
+      <div class="map-overlay br infocard" id="infocard" hidden></div>
+      <div class="map-tooltip" id="tooltip" hidden></div>
+    </div>
+    <div class="timeline"><svg id="timeline"></svg></div>
+  </section>
+
+  <!-- KPI -->
+  <section class="kpis">
+    <div class="kpi"><div class="kpi-h">Downloaded <span class="kpi-i cyan">↓</span></div><div class="kpi-v cyan" id="k-down">0</div><div class="kpi-s" id="k-down-s">in the window</div><svg class="spark" id="sp-down"></svg></div>
+    <div class="kpi"><div class="kpi-h">Uploaded <span class="kpi-i magenta">↑</span></div><div class="kpi-v magenta" id="k-up">0</div><div class="kpi-s" id="k-up-s">in the window</div><svg class="spark" id="sp-up"></svg></div>
+    <div class="kpi"><div class="kpi-h">Live throughput <span class="kpi-i green">∿</span></div><div class="kpi-v green" id="k-rate">0</div><div class="kpi-s">last minute, from flow records</div><svg class="spark" id="sp-rate"></svg></div>
+    <div class="kpi"><div class="kpi-h">Active devices <span class="kpi-i amber">▦</span></div><div class="kpi-v amber" id="k-dev">0</div><div class="kpi-s">talking to the internet</div></div>
+    <div class="kpi"><div class="kpi-h">Remote hosts <span class="kpi-i red">◎</span></div><div class="kpi-v red" id="k-rem">0</div><div class="kpi-s" id="k-rem-s">distinct IPs reached</div></div>
+  </section>
+
+  <!-- TRAFFIC -->
+  <section id="traffic" class="card">
+    <header class="card-head"><h2><span class="ico">⇅</span> Traffic</h2><span class="muted" id="traffic-window">last hour</span></header>
+    <div class="grid3">
+      <div class="panel"><h3>▦ Devices <span class="muted">click to focus · ✎ to name</span></h3><div id="devices" class="bars dual"></div></div>
+      <div class="panel"><h3>⌂ Companies / networks</h3><div id="orgs" class="bars dual"></div></div>
+      <div class="panel"><h3>⚑ Countries</h3><div id="tcountries" class="bars dual"></div></div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="panel"><h3>⌁ Services</h3><div id="services" class="bars dual"></div></div>
+      <div class="panel"><h3>⚡ Live connections</h3><div id="flowfeed" class="feed"></div></div>
+    </div>
+  </section>
+
+  <!-- HOSTS -->
+  <section id="hosts" class="card">
+    <header class="card-head"><h2><span class="ico">⌘</span> Top remote hosts</h2><span class="muted" id="hosts-window">last hour</span></header>
+    <div class="table-wrap">
+      <table class="tbl" id="host-table">
+        <thead><tr><th>Remote IP</th><th>Company / network</th><th>Location</th><th>Devices</th><th>Ports</th><th class="num">↓ Down</th><th class="num">↑ Up</th><th>Check</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ATTACKS -->
+  <section id="attacks" class="card">
+    <header class="card-head"><h2><span class="ico">⊘</span> Attacks (blocked by the Peplink)</h2><span class="muted" id="detail-window">last hour</span></header>
+    <div id="cgnat-note" class="note" hidden></div>
+    <div class="mini-kpis">
+      <div><span class="muted">Blocked · 1 h</span><b class="red" id="k-1h">0</b></div>
+      <div><span class="muted">Unique IPs · 1 h</span><b class="amber" id="k-ips">0</b></div>
+      <div><span class="muted">Blocked · 24 h</span><b class="magenta" id="k-24h">0</b></div>
+      <div><span class="muted">Outbound denied · 24 h</span><b class="green" id="k-out">0</b></div>
+    </div>
+    <div class="grid3">
+      <div class="panel"><h3>⚑ Countries</h3><div id="countries" class="bars"></div></div>
+      <div class="panel"><h3>⌁ Ports targeted</h3><div id="ports" class="bars"></div></div>
+      <div class="panel"><h3>⚡ Firewall feed</h3><div id="feed" class="feed"></div></div>
+    </div>
+    <h3 class="sub-h">⌖ Most active attacking IPs</h3>
+    <div class="table-wrap">
+      <table class="tbl" id="ip-table">
+        <thead><tr><th>IP address</th><th>Location</th><th>Network / ASN</th><th>Ports</th><th class="num">Blocks</th><th>Last seen</th><th>Check</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- NETWORK -->
+  <section id="network" class="card">
+    <header class="card-head"><h2><span class="ico">▦</span> Router &amp; devices</h2><span class="muted" id="net-updated"></span></header>
+    <div id="net-off" class="net-off" hidden>
+      <b>Peplink API not connected.</b> Set <code>PEPLINK_URL</code>, <code>PEPLINK_USER</code> and <code>PEPLINK_PASS</code> in <code>.env</code> (use a read-only admin account) to show WAN status, device names from DHCP and per-device live speed here.
+      <div class="muted" id="net-err"></div>
+    </div>
+    <div id="net-on" hidden>
+      <div class="wan-row" id="wans"></div>
+      <div class="grid2">
+        <div class="panel">
+          <h3>⇵ Throughput <span class="muted" id="tp-now"></span></h3>
+          <svg id="tp-chart" class="tp-chart"></svg>
+        </div>
+        <div class="panel">
+          <h3>▦ Connected devices <span class="muted" id="cl-count"></span></h3>
+          <div class="table-wrap short">
+            <table class="tbl" id="client-table"><thead><tr><th>Device</th><th>IP</th><th>Link</th><th class="num">↓</th><th class="num">↑</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROUTER LOG -->
+  <section id="routerlog" class="card">
+    <header class="card-head"><h2><span class="ico">☰</span> Router log</h2><span class="muted">non-firewall syslog from the Peplink</span></header>
+    <div id="events" class="events"></div>
+  </section>
+  <footer class="foot">IP geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a> (CC BY 4.0) · Data stays on your network</footer>
+</main>
+
+<script src="/static/vendor/d3.min.js"></script>
+<script src="/static/vendor/topojson-client.min.js"></script>
+<script src="/static/map.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
