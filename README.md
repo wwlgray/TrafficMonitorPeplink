@@ -178,3 +178,20 @@ echo '<161>Denied CONN=wan SRC=218.92.0.5 DST=203.0.113.10 LEN=44 TTL=50 PROTO=T
 - Live arcs are capped at about 40 per second so a flood doesn't freeze the browser. Counts still include everything.
 - Don't expose port 8088 to the internet. The page has no login and is meant for the LAN or Tailscale.
 - Credits: IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0), flags by [flag-icons](https://github.com/lipis/flag-icons) (MIT), map by [world-atlas](https://github.com/topojson/world-atlas) / Natural Earth, charts by [D3](https://d3js.org).
+
+## License and contributing
+
+Copyright (C) 2026 wwlgray and contributors. Licensed under the
+[GNU Affero General Public License v3.0 or later](LICENSE).
+
+In plain words: use it, change it and share it freely. If you give anyone a modified version, **or
+let anyone use a modified version over a network** (for example, a dashboard reachable from outside
+your home), you must make your modified source available under the same license. The page footer's
+**Source** link is how a running copy points its users to the code; keep it pointing at your version.
+
+**Please send improvements back here** as pull requests, so everyone gets them. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Bundled third-party files keep their own licenses: D3, topojson-client and world-atlas (ISC), and
+flag-icons (MIT, `app/static/flags/LICENSE`). GeoIP data from DB-IP is downloaded at runtime under
+CC BY 4.0.
