@@ -350,3 +350,5 @@ code.cp{cursor:pointer} code.cp.ok{color:var(--green);outline:1px solid var(--gr
 .set-msg{font-size:13px;margin-top:10px;min-height:18px}
 .set-msg.ok{color:var(--green)}.set-msg.bad{color:var(--red)}
 @media (max-width:640px){.set-row{grid-template-columns:1fr}.set-row .help{grid-column:1}}
+#on-router td,#on-router th{white-space:normal;vertical-align:top}
+#on-router td:first-child{color:var(--muted)}

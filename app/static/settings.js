@@ -6,6 +6,34 @@
   const CAP_WHY = { inbound: "this router does not report incoming connections", blocking: "the monitor cannot create firewall rules on this router",
     block_help: "there are no step-by-step instructions for this router yet", flows_api: "this router has no connection-records API, so NetFlow and syslog are used" };
   let D = null;
+  // What to enter on the router itself. {host} and {port} are this monitor's address and UDP port.
+  const ON_ROUTER = {
+    peplink: [
+      ["System → Event Log → Remote Syslog", "Enable; Remote Syslog Host", "{host}, port {port}"],
+      ["https://<router>/cgi-bin/MANGA/support.cgi → NetFlow", "Enable; Protocol; Server IP / Port", "IPFIX (else v9); {host} / {port}"],
+      ["same page", "Active / Inactive Flow Timeout", "1 minute / 15 seconds"],
+      ["Network → Firewall → Access Rules", "Inbound rule: Any / Any / Any, Action Deny, Event Logging", "Enable, below your Allow rules"],
+      ["System → Admin Security", "Read-only user (for the login above)", "any name and password"],
+    ],
+    unifi: [
+      ["Settings → Admins & Users", "New admin: Restrict to local access only; Network role", "on; View Only (for the login above)"],
+      ["Settings → CyberSecure → Traffic Logging → NetFlow", "Enable; Version; Server / Port", "IPFIX (v10); {host} / {port}"],
+      ["same page", "Sampling Mode; Active / Inactive timeout", "Off; 60 s / 15 s"],
+      ["… → Activity Logging (Syslog)", "Destination; Server / Port", "SIEM Server; {host} / {port}"],
+      ["Policy Engine → your block policies", "Syslog Logging", "on, to see them live"],
+      ["Settings → Admins & Users", "Second local admin, only for the Block button: Network role", "Site Admin"],
+    ],
+    none: [
+      ["Your router's remote syslog", "Server / Port (UDP)", "{host} / {port}"],
+      ["Your router's NetFlow / IPFIX export", "Server / Port; timeouts", "{host} / {port}; active 60 s, inactive 15 s"],
+    ],
+  };
+  function onRouter() {
+    const host = /^(localhost|127\.|\[?::1)/.test(location.hostname) || BASE ? "this monitor's LAN IP" : location.hostname;
+    const fill = s => esc(s).replace("{host}", `<b>${esc(host)}</b>`).replace("{port}", `<b>${esc(D.config.syslog_port || 5514)}</b>`);
+    $("#on-router").innerHTML = `<table class="tbl"><thead><tr><th>Where on the router</th><th>Setting</th><th>Value</th></tr></thead><tbody>${
+      (ON_ROUTER[routerNow()] || []).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${fill(r[2])}</td></tr>`).join("")}</tbody></table>`;
+  }
 
   const api = async (path, body) => {
     const r = await fetch(BASE + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -59,6 +87,7 @@
     const relay = document.querySelector('.set-row[data-key="feat_relay"]');
     if (relay && !D.config.relay_configured) { relay.classList.add("off"); relay.querySelector(".why").textContent = " Not available: SITE_URL and SITE_AGENT_KEY are not set in .env."; }
     $("#set-test").hidden = r === "none";
+    onRouter();
   }
 
   function values() {

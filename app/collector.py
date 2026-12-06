@@ -1379,6 +1379,7 @@ def config_public():
     return {"router": ROUTER, "router_label": routers.ROUTERS[ROUTER]["label"], "caps": routers.caps(ROUTER),
             "features": {k: feat(k) for k in FEAT}, "pin_set": bool(ADMIN_PIN), "prefix": BLOCK_PREFIX,
             "relay_configured": bool(SITE_URL and SITE_AGENT_KEY), "demo": DEMO,
+            "syslog_port": int(env("SYSLOG_HOST_PORT", SYSLOG_PORT)),
             "source_url": SOURCE_URL if SOURCE_URL.startswith(("http://", "https://")) else None}
 
 

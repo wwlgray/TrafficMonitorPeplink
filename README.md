@@ -117,6 +117,8 @@ Also check: if the Balance One sits behind an ISP modem that is itself routing (
 
 This uses the router's local API (`/api/login`, `status.wan.connection`, `status.client`) and needs firmware 8.0.1 or later. Credentials stay in `.env` on the host.
 
+**Setting up a UniFi gateway, or want every router-side value in one place?** See [docs/router-setup.md](docs/router-setup.md): a side-by-side of what Peplink and UniFi provide, and exactly which value goes in which menu on the router and which field on the monitor.
+
 ### The settings page
 
 `http://<host>:8088/settings` (⚙ Settings in the sidebar) does the same without editing `.env`:
