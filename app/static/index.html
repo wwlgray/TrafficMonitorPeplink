@@ -20,17 +20,18 @@
     <a href="#hosts" data-nav>⌘ Remote hosts</a>
     <a href="#attacks" data-nav>⊘ Attacks</a>
     <a href="#network" data-nav>▦ Router &amp; devices</a>
-    <a href="#routerlog" data-nav>☰ Router log</a>
+    <a href="#routerlog" data-nav id="nav-rlog">☰ Router log</a>
+    <a href="settings" id="nav-settings">⚙ Settings</a>
   </nav>
   <div class="clock-card">
     <div id="clock" class="clock">--:--:--</div>
     <div id="date" class="clock-date"></div>
   </div>
   <div class="status-list">
-    <div class="status-row"><span id="st-flow" class="dot"></span><span>Flow export</span><em id="st-flow-t">waiting</em></div>
+    <div class="status-row"><span id="st-flow" class="dot"></span><span id="st-flow-l">Flow export</span><em id="st-flow-t">waiting</em></div>
     <div class="status-row"><span id="st-syslog" class="dot"></span><span>Syslog feed</span><em id="st-syslog-t">waiting</em></div>
     <div class="status-row"><span id="st-ws" class="dot"></span><span>Live stream</span><em id="st-ws-t">connecting</em></div>
-    <div class="status-row"><span id="st-api" class="dot"></span><span>Peplink API</span><em id="st-api-t">off</em></div>
+    <div class="status-row"><span id="st-api" class="dot"></span><span id="st-api-l">Router API</span><em id="st-api-t">off</em></div>
   </div>
   <div id="demo-badge" class="demo-badge" hidden>DEMO DATA</div>
 </aside>
@@ -50,6 +51,7 @@
         <button data-v="globe">◍ Globe</button>
       </div>
       <div class="seg" id="window-seg">
+        <button data-w="live" title="Only the last 5 minutes, refreshed every 5 seconds">● Live</button>
         <button data-w="15m">15 min</button>
         <button data-w="1h" class="on">1 hour</button>
         <button data-w="24h">24 hours</button>
@@ -91,15 +93,38 @@
 
   <!-- TRAFFIC -->
   <section id="traffic" class="card">
-    <header class="card-head"><h2><span class="ico">⇅</span> Traffic</h2><span class="muted" id="traffic-window">last hour</span></header>
+    <header class="card-head"><h2><span class="ico">⇅</span> Traffic</h2>
+      <div class="seg" id="dir-seg" title="Outgoing: your devices to the internet. Incoming: the internet to your forwarded ports.">
+        <button data-d="out">↗ Out</button>
+        <button data-d="in">↙ In</button>
+        <button data-d="both" class="on">⇄ Both</button>
+      </div>
+      <span class="muted" id="traffic-window">last hour</span></header>
+    <div id="out-wrap">
     <div class="grid3">
       <div class="panel"><h3>▦ Devices <span class="muted">click to focus · ✎ to name</span></h3><div id="devices" class="bars dual"></div></div>
       <div class="panel"><h3>⌂ Companies / networks</h3><div id="orgs" class="bars dual"></div></div>
-      <div class="panel"><h3>⚑ Countries</h3><div id="tcountries" class="bars dual"></div></div>
+      <div class="panel"><h3>⚑ Countries <span class="muted">click a country</span></h3><div id="tcountries" class="bars dual"></div></div>
     </div>
-    <div class="grid2" style="margin-top:12px">
+    <div class="grid3" style="margin-top:12px">
       <div class="panel"><h3>⌁ Services</h3><div id="services" class="bars dual"></div></div>
       <div class="panel"><h3>⚡ Live connections</h3><div id="flowfeed" class="feed"></div></div>
+      <div class="panel"><h3>⊘ Live blocks <span class="muted">your devices, stopped by the gateway</span></h3><div id="blockfeed" class="feed"></div></div>
+    </div>
+    </div>
+    <div id="in-wrap" style="margin-top:12px">
+      <div class="grid2">
+        <div class="panel"><h3>↙ Incoming connections <span class="muted" id="in-sum"></span></h3>
+          <div class="table-wrap short">
+            <table class="tbl" id="in-table">
+              <thead><tr><th>From</th><th>Company / network</th><th>Location</th><th>To port</th><th class="num">Conns</th><th class="num">↓ In</th><th class="num">↑ Out</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel"><h3>⛭ Ports reached from the internet</h3><div id="in-ports" class="bars"></div>
+          <h3 style="margin-top:14px">⚑ Incoming by country <span class="muted">click a country</span></h3><div id="in-countries" class="bars"></div></div>
+      </div>
     </div>
   </section>
 
@@ -108,7 +133,7 @@
     <header class="card-head"><h2><span class="ico">⌘</span> Top remote hosts</h2><span class="muted" id="hosts-window">last hour</span></header>
     <div class="table-wrap">
       <table class="tbl" id="host-table">
-        <thead><tr><th>Remote IP</th><th>Company / network</th><th>Location</th><th>Devices</th><th>Ports</th><th class="num">↓ Down</th><th class="num">↑ Up</th><th>Check</th></tr></thead>
+        <thead><tr><th>Remote IP / domain</th><th>Company / network</th><th>Location</th><th>Devices</th><th>Ports</th><th class="num">↓ Down</th><th class="num">↑ Up</th><th>Check</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -116,7 +141,7 @@
 
   <!-- ATTACKS -->
   <section id="attacks" class="card">
-    <header class="card-head"><h2><span class="ico">⊘</span> Attacks (blocked by the Peplink)</h2><span class="muted" id="detail-window">last hour</span></header>
+    <header class="card-head"><h2><span class="ico">⊘</span> <span id="attacks-h">Blocked (by the router)</span></h2><span class="muted" id="detail-window">last hour</span></header>
     <div id="cgnat-note" class="note" hidden></div>
     <div class="mini-kpis">
       <div><span class="muted">Blocked · 1 h</span><b class="red" id="k-1h">0</b></div>
@@ -125,10 +150,11 @@
       <div><span class="muted">Outbound denied · 24 h</span><b class="green" id="k-out">0</b></div>
     </div>
     <div class="grid3">
-      <div class="panel"><h3>⚑ Countries</h3><div id="countries" class="bars"></div></div>
+      <div class="panel"><h3>⚑ Countries <span class="muted">click a country</span></h3><div id="countries" class="bars"></div></div>
       <div class="panel"><h3>⌁ Ports targeted</h3><div id="ports" class="bars"></div></div>
       <div class="panel"><h3>⚡ Firewall feed</h3><div id="feed" class="feed"></div></div>
     </div>
+    <div id="blocks-wrap" hidden><h3 class="sub-h">⛔ Blocks made from this page <span class="muted">rules named “<span id="blocks-prefix">TMonitor - …</span>” on the router</span></h3><div id="blocks"></div></div>
     <h3 class="sub-h">⌖ Most active attacking IPs</h3>
     <div class="table-wrap">
       <table class="tbl" id="ip-table">
@@ -142,7 +168,7 @@
   <section id="network" class="card">
     <header class="card-head"><h2><span class="ico">▦</span> Router &amp; devices</h2><span class="muted" id="net-updated"></span></header>
     <div id="net-off" class="net-off" hidden>
-      <b>Peplink API not connected.</b> Set <code>PEPLINK_URL</code>, <code>PEPLINK_USER</code> and <code>PEPLINK_PASS</code> in <code>.env</code> (use a read-only admin account) to show WAN status, device names from DHCP and per-device live speed here.
+      <b>Router API not connected.</b> Choose your router and enter a read-only login in <a href="settings">Settings</a> (or in <code>.env</code>) to show WAN status, device names and per-device live speed here. Traffic and blocked connections work without it, from NetFlow and syslog.
       <div class="muted" id="net-err"></div>
     </div>
     <div id="net-on" hidden>
@@ -164,11 +190,13 @@
 
   <!-- ROUTER LOG -->
   <section id="routerlog" class="card">
-    <header class="card-head"><h2><span class="ico">☰</span> Router log</h2><span class="muted">non-firewall syslog from the Peplink</span></header>
+    <header class="card-head"><h2><span class="ico">☰</span> Router log</h2><span class="muted">non-firewall syslog from the gateway</span></header>
     <div id="events" class="events"></div>
   </section>
-  <footer class="foot">IP geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a> (CC BY 4.0) · Data stays on your network · <a href="https://github.com/wwlgray/TrafficMonitorPeplink" target="_blank" rel="noopener">Source</a> (AGPL-3.0)</footer>
+  <footer class="foot">IP geolocation by <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a> (CC BY 4.0) · Data stays on your network · <a id="src-link" href="https://github.com/wwlgray/TrafficMonitorPeplink" target="_blank" rel="noopener">Source</a> (AGPL-3.0)</footer>
 </main>
+
+<div id="cmodal" class="cmodal" hidden><div class="cm-box" id="cm-box"></div></div>
 
 <script src="/static/vendor/d3.min.js"></script>
 <script src="/static/vendor/topojson-client.min.js"></script>

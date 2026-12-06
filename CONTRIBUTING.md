@@ -9,6 +9,7 @@ Peplink owner gets them.
 
 Good things to send:
 - support for other Peplink models or firmware versions (say which you tested)
+- support for other routers: one module in `app/routers/` plus an entry in `ROUTERS` (README, "Adding another router"); say what you tested it on
 - fixes to the NetFlow/IPFIX or syslog parsing, ideally with a sample packet or log line
 - new panels, map improvements, performance fixes
 - corrections to the setup guide

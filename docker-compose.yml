@@ -7,7 +7,7 @@ services:
     env_file: .env
     ports:
       - "${DASHBOARD_PORT:-8088}:8088/tcp"     # dashboard  -> http://<host>:8088
-      - "${SYSLOG_HOST_PORT:-5514}:5514/udp"   # point the Peplink's Remote Syslog here
+      - "${SYSLOG_HOST_PORT:-5514}:5514/udp"   # router syslog + NetFlow/IPFIX
     volumes:
       - threatmap-data:/data                   # SQLite history + GeoIP databases
     logging:
