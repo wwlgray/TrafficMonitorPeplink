@@ -1,6 +1,6 @@
 # TrafficMonitorPeplink
 
-A little traffic monitor for those of us that use Peplink: a live traffic and attack-map dashboard for a Peplink Balance One (or any Peplink that can send syslog and NetFlow).
+A little traffic monitor for those of us that use Peplink: a live traffic and attack-map dashboard for a Peplink Balance One (or any Peplink that can send syslog and NetFlow). It also works with **UniFi gateways** (UDM, UDM Pro, UXG, UCG): pick your router on the built-in settings page.
 
 A self-hosted dashboard for everything crossing your Peplink, in real time:
 
@@ -12,6 +12,11 @@ A self-hosted dashboard for everything crossing your Peplink, in real time:
 - **Most active IPs**: location, ASN/owner, ports probed, and one-click AbuseIPDB / Shodan lookups
 - **Network** (optional, via the Peplink Router API): WAN status, connected devices, live throughput
 - **Router log**: everything else the Peplink sends to syslog (WAN up/down, admin logins, DoS alerts)
+- **Live view**: a ● Live window showing only the last 5 minutes, refreshed every 5 seconds
+- **Country drill-down**: click a country to see which of your devices are talking to it and what was blocked
+- **Settings page**: choose the router type (none / Peplink / UniFi) and switch features on and off, with no restart
+- **With a UniFi gateway**, also: destination domains, incoming connections to your forwarded ports, the
+  policy that blocked each connection, and an optional **Block button** that creates the firewall rule for you
 
 Everything stays on your LAN. IP geolocation is offline (DB-IP Lite, downloaded and refreshed monthly).
 
@@ -112,6 +117,82 @@ Also check: if the Balance One sits behind an ISP modem that is itself routing (
 
 This uses the router's local API (`/api/login`, `status.wan.connection`, `status.client`) and needs firmware 8.0.1 or later. Credentials stay in `.env` on the host.
 
+**Setting up a UniFi gateway, or want every router-side value in one place?** See [docs/router-setup.md](docs/router-setup.md): a side-by-side of what Peplink and UniFi provide, and exactly which value goes in which menu on the router and which field on the monitor.
+
+### The settings page
+
+`http://<host>:8088/settings` (⚙ Settings in the sidebar) does the same without editing `.env`:
+
+- **Router**: None, Peplink or UniFi, with that router's address and login and a **Test router connection** button.
+- **Features**: a switch for each optional part of the page (incoming-connections view, country
+  drill-down, Live view, shading of blocked countries, the missile animation on blocked connections,
+  the Block… helper, the Block button, the router log and the website relay). A feature the chosen
+  router can't provide is greyed out with the reason.
+- **Data sources**: where blocked connections and byte counts come from (UniFi only; a Peplink
+  always uses syslog and NetFlow).
+
+The dashboard has no login, so **saving needs an admin PIN**: set `ADMIN_PIN=<digits>` in `.env`
+and restart once. Without it the page is read-only. Five wrong PINs lock changes for 15 minutes.
+Changes apply at once. `.env` values are the defaults; anything saved on the page overrides them and
+is stored in the data volume (including router passwords, which the page never shows again). The
+settings API is not reachable through the website relay.
+
+## Using a UniFi gateway instead
+
+Run it the same way (step 1), then choose **UniFi** on the settings page, or in `.env`:
+
+1. In UniFi: **Settings → Admins & Users → add an admin**, **restricted to local access only**,
+   role **View Only** for Network, no MFA.
+2. ```
+   ROUTER=unifi
+   UNIFI_URL=https://192.168.1.1
+   UNIFI_USER=trafficmon
+   UNIFI_PASS=<its password>
+   ```
+3. `docker compose up -d`. The sidebar's **UniFi API** dot turns green and devices get their names.
+
+What each feed is used for with UniFi, so nothing is counted twice:
+
+| Feed | Used for |
+|---|---|
+| UniFi API | Device names, WAN status, destination domains, blocked connections, incoming connections and port forwards. Also byte counts until NetFlow arrives |
+| NetFlow/IPFIX (optional) | Byte counts and live arcs while connections are still running. Takes over from the API automatically (`FLOW_SOURCE=auto`) |
+| Syslog (optional) | Router log, and blocked connections with no delay (the API reports the same blocks later; each is counted once) |
+
+- **NetFlow**: in UniFi Network settings find **NetFlow** (under CyberSecure / Traffic Logging on
+  recent versions): IPFIX (v10) if offered, server = the Docker host, port `5514`, active timeout
+  60 s, inactive timeout 15 s.
+- **Syslog**: **Activity Logging (Syslog)** → SIEM / remote server: the Docker host, port `5514`.
+
+It uses `/api/auth/login`, `stat/sta`, `stat/health`, `stat/device` and the v2 `traffic-flows`
+endpoint of the Network application.
+
+### Blocking from the page (UniFi, optional)
+
+Off until you set a second local UniFi account that may edit firewall policies (Network: Site
+Admin) as the **blocking account** (settings page, or `UNIFI_ADMIN_USER` / `UNIFI_ADMIN_PASS`) and
+an `ADMIN_PIN`. The PIN is asked for on every block and unblock. The gateway must use the
+zone-based firewall.
+
+| Click | What appears in UniFi |
+|---|---|
+| Block a host for every device | Address group `TMonitor - blocked hosts` and three policies `TMonitor - blocked hosts (out)`, `(in)`, `(gateway)` |
+| Block a country | Region policies `TMonitor - blocked countries (out)`, `(in)`, `(gateway)` |
+| Block a host for one device | One policy `TMonitor - <device> to <ip>`, matched on the device's MAC |
+| Block a country for one device | One policy `TMonitor - <device> to <country>` (outgoing only), matched on the device's MAC |
+
+The monitor only ever changes or deletes objects whose name starts with the prefix (`TMonitor - `
+by default; it is a setting). It refuses private addresses, your own WAN address and your own
+country, handles IPv4 only, and records every attempt. A block does not cut a connection that is
+already open. The block endpoints are not reachable through the website relay.
+
+## Adding another router
+
+Router-specific code lives in [`app/routers/`](app/routers/): one module per router with a poller
+that fills in the client list and WAN status, plus an entry in `ROUTERS` saying what it can do
+(names, WAN status, a flows API, incoming connections, blocking). `peplink.py` is the smallest
+example. The settings page picks up a new entry by itself.
+
 ## 6. Name your devices (and a Wi-Fi repeater gotcha)
 
 Devices show up by IP until they have a name. Names come from, in order: what you set with ✎ in the
@@ -172,24 +253,41 @@ echo '<161>Denied CONN=wan SRC=218.92.0.5 DST=203.0.113.10 LEN=44 TTL=50 PROTO=T
 | `DEMO` | `0` | `1` generates realistic fake traffic (and fake Network data if no API is set) |
 | `RETENTION_DAYS` | `30` | How long events are kept. Traffic is per-minute for 48 h, then hourly |
 | `HOME_LAT` / `HOME_LON` / `HOME_LABEL` | auto | Home point on the map. Blank = geolocate your WAN IP |
+| `ROUTER` | auto | `none`, `peplink` or `unifi`. Blank = whichever one has an address set |
+| `ADMIN_PIN` | blank | PIN the settings page and the Block button ask for. Blank = settings are read-only and blocking is off (`BLOCK_PIN` is accepted as an older name) |
 | `PEPLINK_URL` / `_USER` / `_PASS` | blank | Router API (optional) |
 | `PEPLINK_VERIFY_TLS` | `0` | The router uses a self-signed cert by default |
+| `UNIFI_URL` / `_USER` / `_PASS` | blank | UniFi console and a local view-only account |
+| `UNIFI_API_KEY` | blank | Used instead of user/password where the console accepts it for these endpoints |
+| `UNIFI_SITE` / `UNIFI_VERIFY_TLS` | `default` / `0` | Site name; the console uses a self-signed cert by default |
+| `UNIFI_POLL` / `UNIFI_FLOW_POLL` | `15` / `10` | Seconds between status polls / traffic-flow polls |
+| `UNIFI_ADMIN_USER` / `_PASS` | blank | UniFi blocking account (optional, see above) |
+| `BLOCK_PREFIX` | `TMonitor - ` | Start of the name of every rule the monitor creates |
+| `FW_SOURCE` | `both` | UniFi: blocked connections from `both` (firewall log lines plus the API), `api` or `syslog` |
+| `FLOW_SOURCE` | `auto` | UniFi: byte counts from `netflow`, `api`, or `auto` (API until NetFlow arrives) |
+| `FEAT_<NAME>` | `1` | `0` switches a feature off by default: `INBOUND`, `COUNTRY`, `LIVE`, `SHADE`, `MISSILE`, `BLOCK_HELP`, `BLOCKING`, `ROUTER_LOG`, `RELAY` |
+| `SOURCE_URL` | this repository | Where the page footer's Source link points. Set it to your fork if you run a modified copy |
 | `DASHBOARD_PORT` / `SYSLOG_HOST_PORT` | `8088` / `5514` | Host ports (flows and syslog share 5514) |
 | `SITE_URL` / `SITE_AGENT_KEY` | blank | Website relay (see step 7); blank URL = off |
 
 ## API
 
-- `GET /api/traffic?window=15m|1h|24h|7d[&lan=<ip>]`: traffic totals, devices, companies, countries, services, map points, top hosts
+- `GET /api/traffic?window=live|15m|1h|24h|7d[&lan=<ip>]`: traffic totals, devices, companies, countries, services, map points, top hosts, and `inbound` (sources, ports, countries)
+- `GET /api/country/<cc>?window=…[&live=1]`: one country: your devices talking to it, incoming connections from it, blocked events
 - `GET /api/stats?window=15m|1h|24h|7d`: attack side (firewall events, threat level, router log)
 - `POST /api/name` `{"ip": "192.168.50.13", "name": "Living Room TV"}`: name a device (blank name clears it)
 - `GET /api/ip/<ip>`: one IP's last 7 days
 - `GET /api/health`: last syslog packet, flow export, GeoIP, Router API and website relay status
-- `WS /ws`: live `flow`, `fw`, `event` and `peplink` messages
+- `GET /api/config`: router type, what it can do, and which features are on (no secrets)
+- `GET /api/settings`, `POST /api/settings` `{pin, values}`, `POST /api/settings/test` `{pin, values}`: the settings page
+- `GET /api/blocks`, `POST /api/block`, `POST /api/unblock` `{kind: host|country|pair|devcountry, ip|cc|lan|id, pin}`: blocking (UniFi, when set up)
+- `WS /ws`: live `flow`, `fw`, `event` and `router` messages
 
 ## Notes
 
 - Live arcs are capped at about 40 per second so a flood doesn't freeze the browser. Counts still include everything.
 - Don't expose port 8088 to the internet. The page has no login and is meant for the LAN or Tailscale.
+- Behind a reverse proxy on a sub-path, send `X-Forwarded-Prefix` and the page adjusts its paths. [`docs/reverse-proxy-example.conf`](docs/reverse-proxy-example.conf) is an NGINX location block that also keeps it to private addresses.
 - Credits: IP geolocation by [DB-IP](https://db-ip.com) (CC BY 4.0), flags by [flag-icons](https://github.com/lipis/flag-icons) (MIT), map by [world-atlas](https://github.com/topojson/world-atlas) / Natural Earth, charts by [D3](https://d3js.org).
 
 ## License and contributing

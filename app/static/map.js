@@ -98,7 +98,8 @@
     }
     path = d3.geoPath(proj);
     const feats = M.view === "flat" ? feat50 : feat110;
-    countryPaths = gLand.selectAll("path.country").data(feats, f => f.id).join("path").attr("class", "country");
+    countryPaths = gLand.selectAll("path.country").data(feats, f => f.id).join("path").attr("class", "country")
+      .on("click", (ev, f) => { if (!ev.defaultPrevented && num2a2[f.id]) M.hooks.onCountryClick?.(num2a2[f.id], ev); });
     applyShade();
     renderGeo();
     render();
@@ -182,12 +183,16 @@
     render();
   };
 
+  // Countries blocked for every device (from the monitor's Block button) are drawn red over any shading.
+  M.blocked = new Set();
+  M.setBlocked = ccs => { M.blocked = new Set(ccs || []); applyShade(); };
+  const blk = f => M.blocked.has(num2a2[f.id]) ? " blk" : "";
   function applyShade() {
     if (!countryPaths) return;
-    const sh = M.layer.shade;
-    if (!sh) { countryPaths.attr("class", "country").style("fill", null); return; }
+    const sh = M.layer && M.layer.shade;
+    if (!sh) { countryPaths.attr("class", f => "country" + blk(f)).style("fill", null); return; }
     const max = d3.max(Object.values(sh.by)) || 1, col = d3.scaleSqrt().domain([0, max]).range([0.3, 1]);
-    countryPaths.attr("class", f => "country" + (sh.by[num2a2[f.id]] ? " hot " + (sh.cls || "") : ""))
+    countryPaths.attr("class", f => "country" + (sh.by[num2a2[f.id]] ? " hot " + (sh.cls || "") : "") + blk(f))
       .style("fill", f => { const n = sh.by[num2a2[f.id]]; return n ? d3.interpolateRgb(sh.from, sh.to)(col(n)) : null; });
   }
 
@@ -273,9 +278,47 @@
   M.live = (kind, from, to) => {
     if (!proj || document.hidden || M.comets.length > 40) return;
     const arc = makeArc(from, to);
-    M.comets.push({ arc, t: 0, v: 0.55 + Math.random() * 0.2, kind, trail: [] });
-    const a = arcPoint(arc, 0); if (a) ping(a, kind === "flow" ? "#7beeff" : kind === "out" ? "#ffb020" : "#ff2d55");
+    const c = { arc, t: 0, v: 0.55 + Math.random() * 0.2, kind, trail: [] };
+    // A blocked outgoing connection never arrives: a missile from home catches it part-way and blows it up.
+    if (kind === "out" && M.missile !== false) { c.v = 0.42 + Math.random() * 0.1; c.hit = 0.5 + Math.random() * 0.2; c.launch = 0.12 + Math.random() * 0.08; }
+    M.comets.push(c);
+    const a = arcPoint(arc, 0); if (a) ping(a, kind === "flow" ? "#7beeff" : kind === "out" ? "#ffb020" : kind === "inb" ? "#5dff9a" : "#ff2d55");
   };
+  function explode([x, y]) {
+    const s = markScale(), g = gLive.append("g").attr("class", "boom").attr("transform", `translate(${x},${y})`);
+    g.append("circle").attr("class", "flash").attr("r", 2 * s)
+      .transition().duration(260).ease(d3.easeCubicOut).attr("r", 11 * s).style("opacity", 0);
+    g.append("circle").attr("class", "shock").attr("r", 3 * s)
+      .transition().duration(750).ease(d3.easeCubicOut).attr("r", 26 * s).style("opacity", 0);
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, r1 = (9 + Math.random() * 14) * s;
+      g.append("line").attr("class", "spark").attr("x1", 0).attr("y1", 0).attr("x2", Math.cos(a) * 3 * s).attr("y2", Math.sin(a) * 3 * s)
+        .transition().duration(450 + Math.random() * 350).ease(d3.easeCubicOut)
+        .attr("x1", Math.cos(a) * r1 * 0.7).attr("y1", Math.sin(a) * r1 * 0.7 + 3 * s)
+        .attr("x2", Math.cos(a) * r1).attr("y2", Math.sin(a) * r1 + 4 * s).style("opacity", 0);
+    }
+    g.transition().delay(850).remove();
+  }
+  // Draws the interceptor for a blocked comet; returns true once it has hit.
+  function intercept(c, s) {
+    const target = arcPoint(c.arc, c.hit), base = arcPoint(c.arc, 0);
+    if (c.t >= c.hit) { if (target) explode(target); c.missile?.remove(); return true; }
+    if (c.t < c.launch || !target || !base) { c.missile?.attr("opacity", 0); return false; }
+    if (!c.missile) {
+      c.missile = gComets.append("g").attr("class", "missile");
+      c.missile.append("line").attr("class", "flame");
+      c.missile.append("path").attr("class", "body");
+    }
+    const m = (c.t - c.launch) / (c.hit - c.launch), e = m * m * (3 - 2 * m);      // ease in and out
+    // fly a shallow curve bowed the other way from the packet's arc, so the two paths visibly converge
+    const mid = arcPoint(c.arc, c.hit / 2) || base, cx = base[0] + target[0] - mid[0], cy = base[1] + target[1] - mid[1], u = 1 - e;
+    const x = u * u * base[0] + 2 * u * e * cx + e * e * target[0], y = u * u * base[1] + 2 * u * e * cy + e * e * target[1];
+    const dx = 2 * u * (cx - base[0]) + 2 * e * (target[0] - cx), dy = 2 * u * (cy - base[1]) + 2 * e * (target[1] - cy);
+    c.missile.attr("opacity", 1).attr("transform", `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1)}) scale(${(s * 1.8).toFixed(2)})`);
+    c.missile.select(".flame").attr("x1", -4).attr("x2", -9 - Math.random() * 5);
+    c.missile.select(".body").attr("d", "M5,0 L-3,-2.6 L-1.5,0 L-3,2.6 Z");
+    return false;
+  }
   function ping([x, y], color) {
     gLive.append("circle").attr("class", "ping").attr("cx", x).attr("cy", y).attr("r", 2).style("stroke", color)
       .transition().duration(1100).ease(d3.easeCubicOut).attr("r", 18 * markScale()).style("opacity", 0).remove();
@@ -308,6 +351,7 @@
         c.t += c.v * dt;
         const xy = arcPoint(c.arc, Math.min(1, c.t));
         c.trail.unshift(xy); if (c.trail.length > 14) c.trail.pop();
+        if (c.hit && intercept(c, s)) { done.push(c); continue; }
         if (c.t >= 1) { done.push(c); const end = arcPoint(c.arc, 1); if (end) ping(end, "#22e3ff"); }
         if (!c.node) {
           c.node = gComets.append("g").attr("class", "comet " + c.kind);
@@ -320,7 +364,7 @@
         if (pts[0]) { c.head.setAttribute("cx", pts[0][0].toFixed(1)); c.head.setAttribute("cy", pts[0][1].toFixed(1)); c.head.setAttribute("r", (2.6 * s).toFixed(2)); }
         else c.head.setAttribute("r", 0);
       }
-      if (done.length) { done.forEach(c => c.node?.remove()); M.comets = M.comets.filter(c => !done.includes(c)); }
+      if (done.length) { done.forEach(c => { c.node?.remove(); c.missile?.remove(); }); M.comets = M.comets.filter(c => !done.includes(c)); }
     }
     requestAnimationFrame(loop);
   }
@@ -331,7 +375,7 @@
   M.setView = v => {
     M.view = v; try { localStorage.setItem("tm.view", v); } catch { }
     M.k = 1; svg.call(zoom.transform, d3.zoomIdentity); root.attr("transform", null);
-    M.comets.forEach(c => c.node?.remove()); M.comets = []; gLive.selectAll(".ping").remove();
+    M.comets.forEach(c => { c.node?.remove(); c.missile?.remove(); }); M.comets = []; gLive.selectAll(".ping,.boom").remove();
     M.layer.arcs.forEach(a => { delete a.scr; });
     proj = null; wrap.classList.toggle("globe", v === "globe");
     layout(true);

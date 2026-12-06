@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ThreatMap · Settings</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="set-main">
+  <div class="set-top"><h1>⚙ Settings</h1><a href="./" id="back">← Back to the dashboard</a></div>
+  <div id="set-note" class="note" hidden></div>
+  <form id="set-form" autocomplete="off">
+    <div id="set-groups"><div class="muted">Loading…</div></div>
+    <div class="set-card">
+      <h2>On the router</h2>
+      <div class="help muted" style="font-size:12px;margin-bottom:8px">These are set in the router's own admin pages, not here. Menu names shift a little between versions; the full guide is <code>docs/router-setup.md</code>.</div>
+      <div class="table-wrap" id="on-router"></div>
+    </div>
+    <div class="set-card">
+      <h2>Save</h2>
+      <div class="set-pin">
+        <label for="set-pin">Admin PIN</label>
+        <input type="password" id="set-pin" inputmode="numeric" autocomplete="off">
+        <button type="submit" class="set-btn" id="set-save">Save and apply</button>
+        <button type="button" class="set-btn alt" id="set-test">Test router connection</button>
+      </div>
+      <div class="set-msg" id="set-msg"></div>
+      <div class="help muted" style="font-size:12px">Changes apply at once, with no restart. Stored passwords are never shown here; leave a password box empty to keep the stored one. Values marked “from .env” have not been changed on this page.</div>
+    </div>
+  </form>
+</main>
+<script src="/static/settings.js"></script>
+</body>
+</html>
